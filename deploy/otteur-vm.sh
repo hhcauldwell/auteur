@@ -41,15 +41,24 @@ create)
     ;;
 setup)
     ref="${1:-main}"
+    missing="'$ref' has no deploy/setup-vm.sh (is it pushed, and does it include the deploy files?). Nothing was changed."
     # Fetch the requested code first, then run that version's setup script.
+    # Check the script exists at that ref before switching, so a wrong ref
+    # leaves the VM untouched.
     on_vm "set -e
         if [ -d /opt/otteur/app/.git ]; then
             sudo git -C /opt/otteur/app fetch -q --tags origin
-            sudo git -C /opt/otteur/app checkout -q --detach origin/$ref 2>/dev/null || sudo git -C /opt/otteur/app checkout -q --detach $ref
+            target=origin/$ref
+            sudo git -C /opt/otteur/app rev-parse -q --verify \$target >/dev/null || target=$ref
+            if ! sudo git -C /opt/otteur/app cat-file -e \$target:deploy/setup-vm.sh 2>/dev/null; then
+                echo \"$missing\" >&2; exit 1
+            fi
+            sudo git -C /opt/otteur/app checkout -q --detach \$target
             script=/opt/otteur/app/deploy/setup-vm.sh
         else
             script=\$(mktemp)
-            curl -fsSL https://raw.githubusercontent.com/hhcauldwell/auteur/$ref/deploy/setup-vm.sh -o \$script
+            curl -fsSL https://raw.githubusercontent.com/hhcauldwell/auteur/$ref/deploy/setup-vm.sh -o \$script \
+                || { echo \"$missing\" >&2; exit 1; }
         fi
         sudo REF=$ref BUCKET=$BUCKET bash \$script"
     ;;
