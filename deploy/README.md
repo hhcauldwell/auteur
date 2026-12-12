@@ -50,14 +50,18 @@ export OTTEUR_PROJECT=your-project-id   # optional: OTTEUR_ZONE (us-central1-a),
    ```
 
 4. **Connect the domain with a Cloudflare Tunnel.** In the Cloudflare
-   dashboard, open Zero Trust, then Networks, then Tunnels, and create a tunnel
-   (type *Cloudflared*) named `otteur`.
+   dashboard (dash.cloudflare.com), open **Networking**, then **Tunnels**, and
+   create a tunnel (type *Cloudflared*) named `otteur`.
    - For the environment, choose **Debian** and copy the install commands it
      shows. Run them on the VM (`deploy/otteur-vm.sh ssh`, then paste). The last
      command, `sudo cloudflared service install <token>`, makes the tunnel start
      on boot.
-   - Add a **public hostname**: the domain or subdomain from step 3, service
-     type **HTTP**, URL **`localhost:8000`**. Cloudflare creates the DNS record.
+   - Route your hostname to the app: open the tunnel, then the **Routes** tab,
+     then **Add route**, then **Published application**. Enter the subdomain
+     and domain from step 3 (e.g. `app` and `otteur.com`), leave the path
+     empty, and set the Service URL to `http://localhost:8000`. Cloudflare
+     creates the DNS record. (Older dashboards called this a "public hostname",
+     under Zero Trust, then Networks, then Tunnels.)
    - Check it from your laptop: `curl https://<your hostname>/health` prints
      `ok`.
 
