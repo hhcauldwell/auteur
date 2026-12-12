@@ -7,6 +7,7 @@ Commands:
   recommend Run the agent and print its picks instead of emailing them.
   feedback  Record feedback on a movie, e.g. `feedback "Exhuma" loved`.
   rate      Rate movies you've seen, one at a time, to seed your taste profile.
+  page      Preview a movie's web page as an HTML file, e.g. `page "Room"`.
   serve  Run the feedback web app.
   mcp    Run the MCP server on stdio (the workflow starts this itself).
   db     Read-only database viewer (`python -m auteur db --help`).
@@ -143,6 +144,17 @@ def main(argv: list[str] | None = None) -> int:
                     help="you'd seen it before otteur recommended it (default: assume you watched it after)")
     rate = sub.add_parser("rate", help="rate movies you've seen, one at a time")
     rate.add_argument("-n", type=int, default=20, help="stop after this many ratings (default 20)")
+    from auteur.store import FOLLOW_UP_VERDICTS, PICK_VERDICTS
+
+    pg = sub.add_parser("page", help="preview a movie's web page as an HTML file (no server needed)")
+    pg.add_argument("movie", help="id, IMDb id (tt...) or title")
+    pg.add_argument("--follow-up", action="store_true", help='show it as a "Did you watch it?" follow-up')
+    pg.add_argument("--confirm", metavar="VERDICT", choices=(*PICK_VERDICTS, *FOLLOW_UP_VERDICTS),
+                    help="show the confirm box an email tap opens, e.g. --confirm interested")
+    pg.add_argument("--saved", metavar="VERDICT", choices=(*PICK_VERDICTS, *FOLLOW_UP_VERDICTS),
+                    help="show the page just after saving, e.g. --saved seen_loved")
+    pg.add_argument("--out", help="where to write the file (default: data/previews/movie-<id>.html)")
+    pg.add_argument("--no-open", action="store_true", help="don't open it in the browser")
     sub.add_parser("db", help="read-only database viewer (see `auteur db --help`)")
     args = parser.parse_args(argv)
 
@@ -158,9 +170,12 @@ def main(argv: list[str] | None = None) -> int:
         config = Config.from_env()
         if args.command == "sync":
             return _cmd_sync(config, args.max_pages)
-        if args.command in ("recommend", "feedback", "rate"):
+        if args.command in ("recommend", "feedback", "rate", "page"):
             from auteur import commands
 
+            if args.command == "page":
+                return commands.cmd_page(config, args.movie, follow_up=args.follow_up, confirm=args.confirm,
+                                         saved=args.saved, out_path=args.out, open_browser=not args.no_open)
             if args.command == "recommend":
                 return commands.cmd_recommend(config, sync=not args.no_sync)
             if args.command == "feedback":

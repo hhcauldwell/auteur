@@ -106,14 +106,14 @@ def test_full_loop_recommends_emails_and_learns_from_feedback(config):
     web = TestClient(create_app(store, config))
     link = urlparse(links[0].replace("&amp;", "&"))
     page = web.get(f"{link.path}?{link.query}")
-    assert page.status_code == 200 and 'value="interested" checked' in page.text
+    assert page.status_code == 200 and "You tapped <b>👍 Sounds good</b>" in page.text
     assert store.list_feedback() == []
 
     # ...POST records it. A forged signature is rejected.
     sig = re.search(r"sig=([0-9a-f]+)", link.query).group(1)
     assert web.post(link.path, data={"sig": "0" * 32, "verdict": "seen_liked"}).status_code == 403
     ok = web.post(link.path, data={"sig": sig, "verdict": "seen_liked", "note": "Loved the score"})
-    assert ok.status_code == 200 and "Thanks" in ok.text
+    assert ok.status_code == 200 and "Saved: <b>😀 Liked</b>" in ok.text  # redirected to the movie page
     assert [(f["movieId"], f["verdict"], f["note"]) for f in store.list_feedback()] == [
         (picked[0], "seen_liked", "Loved the score")
     ]
@@ -191,7 +191,7 @@ def test_follow_up_loop_asks_about_interested_picks_until_answered(config):
     web = TestClient(create_app(store, config))
     link = urlparse(follow_links[0])
     page = web.get(f"{link.path}?{link.query}")
-    assert 'value="watched_loved" checked' in page.text and 'value="interested"' not in page.text
+    assert "You tapped <b>😍 Loved</b>" in page.text and 'value="interested"' not in page.text
     sig = re.search(r"sig=([0-9a-f]+)", link.query).group(1)
     assert web.post(link.path, data={"sig": sig, "verdict": "interested"}).status_code == 400
     assert web.post(link.path, data={"sig": sig, "verdict": "watched_loved"}).status_code == 200

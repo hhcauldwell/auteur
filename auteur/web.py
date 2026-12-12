@@ -1,111 +1,124 @@
-"""Feedback web app: receives clicks on the links in recommendation emails.
+"""otteur web app: movie pages and feedback from the recommendation emails.
 
-Clicking a link opens a confirmation page and nothing is recorded until the
-form is submitted. This is deliberate: email security scanners often fetch
-every link in a message, and recording on GET would log feedback the user
-never gave.
+Every page for a movie is signed per run and movie, like the email links, so
+only links otteur emailed can open one.
+
+- ``GET /movie/<run>/<movie>``: the movie's page, where each answer button
+  records with one tap (a POST).
+- ``GET /feedback/<run>/<movie>?v=...``: where the email's answer buttons go.
+  It shows the movie page with a "Confirm" box and records nothing. This is
+  deliberate: email security scanners often fetch every link in a message,
+  and recording on GET would log feedback the user never gave.
+- ``POST`` to either path records the answer, then redirects to the movie
+  page with a "Saved" message.
 """
 
 from __future__ import annotations
 
-from html import escape
+import time
 from pathlib import Path
+from urllib.parse import quote, urlencode
 
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, PlainTextResponse
+from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from auteur import pages
 from auteur.config import Config
 from auteur.feedback import verify
-from auteur.store import FOLLOW_UP_VERDICTS, PICK_VERDICTS, VERDICTS, Store
+from auteur.store import FOLLOW_UP_VERDICTS, PICK_VERDICTS, Store
 
-MAX_NOTE_CHARS = 1000
-# Images the emails load from AUTEUR_PUBLIC_URL/static/ (logo header, icon, favicon).
+MAX_NOTE_CHARS = pages.MAX_NOTE_CHARS
+# Logo, icon and favicon, served at /static/.
 STATIC_DIR = Path(__file__).with_name("static")
 
-PAGE = """<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>otteur</title>
-<link rel="icon" href="/static/favicon.ico"></head>
-<body style="font-family: system-ui, sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px;">
-{body}
-</body></html>"""
 
-
-def _page(body: str, status: int = 200) -> HTMLResponse:
-    return HTMLResponse(PAGE.format(body=body), status_code=status)
+def _html(body: str, status: int = 200) -> HTMLResponse:
+    return HTMLResponse(body, status_code=status)
 
 
 def create_app(store: Store, config: Config) -> Starlette:
     config.require("feedback_secret")
 
     def _load(request: Request, signature: str):
+        """(run_id, movie_id, movie, choices, follow_up), or an error response."""
         run_id = request.path_params["run_id"]
         movie_id = request.path_params["movie_id"]
         if not verify(config.feedback_secret, run_id, movie_id, signature):
-            return None, _page("<p>This feedback link isn't valid.</p>", 403)
+            return None, _html(pages.message("This link isn't valid."), 403)
         run = store.get_run(run_id)
         if run and movie_id in {r["movieId"] for r in run.get("recommendations", [])}:
-            choices = PICK_VERDICTS
+            choices, follow_up = PICK_VERDICTS, False
         elif run and movie_id in run.get("followUps", []):
-            choices = FOLLOW_UP_VERDICTS
+            choices, follow_up = FOLLOW_UP_VERDICTS, True
         else:
-            return None, _page("<p>We couldn't find that recommendation.</p>", 404)
-        return (run_id, movie_id, store.get_movie(movie_id) or {}, choices), None
+            return None, _html(pages.message("We couldn't find that recommendation."), 404)
+        return (run_id, movie_id, store.get_movie(movie_id) or {"id": movie_id}, choices, follow_up), None
 
-    async def feedback_form(request: Request) -> HTMLResponse:
+    def _reason(run_id: str, movie_id: str) -> str | None:
+        """Why otteur picked it: from this run, or the run that first recommended it."""
+        run = store.get_run(run_id) or {}
+        for source in (run, store.last_recommending_run(movie_id) or {}):
+            for rec in source.get("recommendations", []):
+                if rec["movieId"] == movie_id:
+                    return rec.get("reason")
+        return None
+
+    def _render(request: Request, *, confirm: str | None = None, saved: str | None = None) -> Response:
         signature = request.query_params.get("sig", "")
         loaded, error = _load(request, signature)
         if error:
             return error
-        _, _, movie, choices = loaded
-        chosen = request.query_params.get("v", "")
-        options = "".join(
-            f'<label style="display:block; margin: 8px 0;"><input type="radio" name="verdict" value="{v}"'
-            f'{" checked" if v == chosen else ""} required> {escape(VERDICTS[v])}</label>'
-            for v in choices
-        )
-        title = escape(movie.get("title", "this movie"))
-        return _page(
-            f"<h1 style=\"font-size: 1.3em;\">{title}</h1>"
-            f'<form method="post"><input type="hidden" name="sig" value="{escape(signature)}">'
-            f"{options}"
-            f'<p><label>Anything else? (optional)<br><textarea name="note" rows="4" maxlength="{MAX_NOTE_CHARS}"'
-            ' style="width: 100%;"></textarea></label></p>'
-            '<button type="submit">Send feedback</button></form>'
-        )
+        run_id, movie_id, movie, choices, follow_up = loaded
+        return _html(pages.movie_page(
+            config=config,
+            movie=movie,
+            reason=_reason(run_id, movie_id),
+            follow_up=follow_up,
+            action=f"/movie/{quote(run_id, safe='')}/{quote(movie_id, safe='')}",
+            sig=signature,
+            now=int(time.time()),
+            latest=store.latest_feedback().get(movie_id),
+            saved=saved if saved in choices else None,
+            confirm=confirm if confirm in choices else None,
+        ))
 
-    async def feedback_submit(request: Request) -> HTMLResponse:
+    async def movie_view(request: Request) -> Response:
+        return _render(request, saved=request.query_params.get("saved"))
+
+    async def feedback_view(request: Request) -> Response:
+        return _render(request, confirm=request.query_params.get("v"))
+
+    async def submit(request: Request) -> Response:
         form = await request.form()
-        loaded, error = _load(request, str(form.get("sig", "")))
+        signature = str(form.get("sig", ""))
+        loaded, error = _load(request, signature)
         if error:
             return error
-        run_id, movie_id, movie, choices = loaded
+        run_id, movie_id, _, choices, _ = loaded
         verdict = str(form.get("verdict", ""))
         if verdict not in choices:
-            return _page("<p>Please choose one of the options.</p>", 400)
+            return _html(pages.message("Please choose one of the options."), 400)
         note = str(form.get("note", ""))[:MAX_NOTE_CHARS]
-        store.record_feedback(movie_id, verdict, note, run_id=run_id, source="email")
-        return _page(
-            f"<p>Thanks! Noted <strong>{escape(VERDICTS[verdict])}</strong> for "
-            f"{escape(movie.get('title', 'this movie'))}.</p>"
-        )
+        source = "web" if request.url.path.startswith("/movie/") else "email"
+        store.record_feedback(movie_id, verdict, note, run_id=run_id, source=source)
+        query = urlencode({"sig": signature, "saved": verdict})
+        return RedirectResponse(
+            f"/movie/{quote(run_id, safe='')}/{quote(movie_id, safe='')}?{query}", status_code=303)
 
     async def home(_: Request) -> HTMLResponse:
-        return _page(
-            '<p style="text-align: center;"><img src="/static/otteur-header.png" width="300" height="120" '
-            'alt="otteur" style="background: #1E3548; border-radius: 12px; padding: 16px;"></p>'
-            '<p style="text-align: center;">Movie picks by email, chosen for your taste.</p>'
-        )
+        return _html(pages.layout("otteur", '<div class="message">Movie picks by email, chosen for your taste.</div>'))
 
     async def health(_: Request) -> PlainTextResponse:
         return PlainTextResponse("ok")
 
     return Starlette(routes=[
-        Route("/feedback/{run_id}/{movie_id}", feedback_form, methods=["GET"]),
-        Route("/feedback/{run_id}/{movie_id}", feedback_submit, methods=["POST"]),
+        Route("/movie/{run_id}/{movie_id}", movie_view, methods=["GET"]),
+        Route("/movie/{run_id}/{movie_id}", submit, methods=["POST"]),
+        Route("/feedback/{run_id}/{movie_id}", feedback_view, methods=["GET"]),
+        Route("/feedback/{run_id}/{movie_id}", submit, methods=["POST"]),
         Route("/", home),
         Route("/health", health),
         Mount("/static", StaticFiles(directory=STATIC_DIR), name="static"),
