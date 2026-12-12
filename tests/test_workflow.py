@@ -183,7 +183,7 @@ def test_follow_up_loop_asks_about_interested_picks_until_answered(config):
     second = run(config, picker(), [])
     assert store.get_run(second.run_id)["followUps"] == [picked[0]]
     html = (config.outbox_dir / f"{second.run_id}.html").read_text()
-    assert "Did you watch these?" in html and "Not interested anymore" in html
+    assert "Did you watch these?" in html and "Lost interest" in html
     follow_links = [l.replace("&amp;", "&") for l in re.findall(r'href="(https://auteur\.example\.com/feedback/[^"]+)"', html)
                     if f"/{picked[0]}?" in l]
     assert len(follow_links) == 5

@@ -34,17 +34,17 @@ STATIC_DIR = Path(__file__).with_name("static")
 # Inline images: content id -> file in auteur/static
 INLINE_IMAGES = {"otteur-header": "otteur-header.png", "otteur-icon": "otteur-icon-64.png"}
 
-# Link rows under each new pick, and under each "Did you watch these?" entry:
-# (row label, [(verdict, link text), ...], emphasised?)
+# Feedback button groups under each new pick and each "Did you watch these?"
+# entry: (caption, [(verdict, button text), ...], is the first button the main answer?)
 PICK_ROWS = [
-    ("", [("interested", "👍 Sounds good"), ("not_interested", "👎 Not for me")], True),
-    ("Already seen it?", [("seen_loved", "😍 Loved it"), ("seen_liked", "😀 Liked it"),
-                          ("seen_disliked", "😕 Didn't like it")], False),
+    ("Haven't seen it", [("interested", "👍 Sounds good"), ("not_interested", "👎 Not for me")], True),
+    ("Already seen it", [("seen_loved", "😍 Loved"), ("seen_liked", "😀 Liked"),
+                         ("seen_disliked", "😕 Didn't like")], False),
 ]
 FOLLOW_UP_ROWS = [
-    ("Watched it?", [("watched_loved", "😍 Loved it"), ("watched_liked", "😀 Liked it"),
-                     ("watched_disliked", "😕 Didn't like it")], True),
-    ("", [("not_yet", "⏳ Not yet"), ("no_longer_interested", "✋ Not interested anymore")], False),
+    ("Watched it", [("watched_loved", "😍 Loved"), ("watched_liked", "😀 Liked"),
+                    ("watched_disliked", "😕 Didn't like")], True),
+    ("Not watched yet", [("not_yet", "⏳ Not yet"), ("no_longer_interested", "✋ Lost interest")], False),
 ]
 NO_FOLLOW_UPS = "Nothing to follow up on yet. Mark a pick 👍 and I'll check back next time."
 FOOTER = "Every tap teaches otteur a little more about your taste."
@@ -176,23 +176,30 @@ def _details(movie: dict[str, Any], config: Config, now: int) -> dict[str, Any]:
 
 # HTML pieces
 
-DOT = f' <span style="color:{LINE};">·</span> '
+BUTTON_BORDER = "#D6CFC2"
 
 
-def _link(label: str, url: str, color: str, weight: str) -> str:
-    return (f'<a href="{escape(url)}" style="color:{color};font-weight:{weight};text-decoration:none;'
-            f'white-space:nowrap;">{escape(label)}</a>')
+def _button(text: str, url: str, main: bool) -> str:
+    border, bg, color = (NAVY, NAVY, "#ffffff") if main else (BUTTON_BORDER, "#ffffff", NAVY)
+    return (f'<a href="{escape(url)}" style="display:block;padding:9px 2px;border:1px solid {border};'
+            f'border-radius:8px;background:{bg};color:{color};text-align:center;font-size:13px;'
+            f'font-weight:600;line-height:18px;text-decoration:none;white-space:nowrap;">{escape(text)}</a>')
 
 
 def _rows_html(config: Config, run_id: str, movie_id: str, rows) -> str:
+    """Each group: a small caption, then a row of equal-width buttons."""
     out = []
-    for row_label, links, strong in rows:
-        color, weight, size = (NAVY, "600", "14px") if strong else (MUTED, "500", "13px")
-        prefix = f'<span style="white-space:nowrap;color:{MUTED};">{escape(row_label)}</span> ' if row_label else ""
+    for caption, links, first_is_main in rows:
+        width = 100 // len(links)
+        cells = "".join(
+            f'<td width="{width}%" valign="top" style="padding-left:{0 if i == 0 else 6}px;">'
+            f'{_button(text, feedback_url(config, run_id, movie_id, v), first_is_main and i == 0)}</td>'
+            for i, (v, text) in enumerate(links)
+        )
         out.append(
-            f'<div style="font-size:{size};line-height:24px;">{prefix}'
-            + DOT.join(_link(text, feedback_url(config, run_id, movie_id, v), color, weight) for v, text in links)
-            + "</div>"
+            f'<div style="margin:12px 0 6px;font-size:11px;font-weight:700;letter-spacing:0.06em;'
+            f'text-transform:uppercase;color:{MUTED};">{escape(caption)}</div>'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{cells}</tr></table>'
         )
     return "".join(out)
 
@@ -229,20 +236,22 @@ def _pick_card(config: Config, run_id: str, d: dict[str, Any], reason: str, firs
         f'<span style="font-weight:400;color:{MUTED};">{escape(d["year"])}</span></div>'
         f'<div style="font-size:13px;color:{MUTED};margin-top:2px;">{escape(d["meta"])}</div>{leaving}'
         f'<div style="font-size:15px;line-height:22px;margin:8px 0 12px;">{escape(reason)}</div>'
-        f'{watch}<div style="margin-top:12px;">{_rows_html(config, run_id, d["id"], PICK_ROWS)}</div>'
-        "</td></tr></table></td></tr>"
+        f'{watch}</td></tr>'
+        f'<tr><td colspan="2" style="padding-top:4px;">{_rows_html(config, run_id, d["id"], PICK_ROWS)}</td></tr>'
+        "</table></td></tr>"
     )
 
 
 def _follow_up_section(config: Config, run_id: str, follow_ups: list[dict[str, Any]]) -> str:
     rows = []
     for d in follow_ups:
-        thumb = (f'<td width="44" valign="top" style="padding-right:12px;">{_img(d["poster"], 44, 66, 4)}</td>'
+        thumb = (f'<td width="44" valign="middle" style="padding-right:12px;">{_img(d["poster"], 44, 66, 4)}</td>'
                  if d["poster"] else "")
         rows.append(
-            f'<tr>{thumb}<td valign="top" style="padding-bottom:14px;">'
-            f'<div style="font-size:15px;font-weight:700;">{escape(d["title"])}'
-            f'<span style="font-weight:400;color:{MUTED};">{escape(d["year"])}</span></div>'
+            f'<tr><td style="padding-bottom:18px;">'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{thumb}'
+            f'<td valign="middle"><div style="font-size:15px;font-weight:700;">{escape(d["title"])}'
+            f'<span style="font-weight:400;color:{MUTED};">{escape(d["year"])}</span></div></td></tr></table>'
             f'{_rows_html(config, run_id, d["id"], FOLLOW_UP_ROWS)}</td></tr>'
         )
     if rows:
