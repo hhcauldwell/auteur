@@ -54,7 +54,7 @@ def test_poster_card_email(config):
 
 def test_follow_ups_listed(config):
     html = message(config, follow_ups=["3"]).get_body(("html",)).get_content()
-    assert "Gamma" in html and "Not interested anymore" in html
+    assert "Gamma" in html and "Lost interest" in html
     assert html.count("/feedback/run1/3?") == 5
 
 
@@ -123,3 +123,13 @@ def test_web_app_home_page(config):
     page = web.get("/")
     assert page.status_code == 200 and "/static/otteur-header.png" in page.text
     assert web.get("/health").text == "ok"
+
+
+def test_feedback_is_a_button_grid(config):
+    html = message(config, follow_ups=["3"]).get_body(("html",)).get_content()
+    for caption in ("Haven&#x27;t seen it", "Already seen it", "Watched it", "Not watched yet"):
+        assert caption in html
+    # One filled (main) button per pick ("Sounds good") and per follow-up ("Loved").
+    assert html.count("background:#1E3548;color:#ffffff;text-align:center") == 2 + 1
+    # Cells: 2 picks x (2 + 3 buttons), plus the follow-up's 3 + 2.
+    assert html.count('width="50%"') == 2 * 2 + 2 and html.count('width="33%"') == 2 * 3 + 3
