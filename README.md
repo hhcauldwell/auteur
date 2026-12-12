@@ -25,9 +25,10 @@ flowchart LR
 3. **Recommend.** An LLM agent (any model LiteLLM supports) works only through
    the auteur MCP server. It reads its taste profile and new feedback, rewrites
    the profile, which is its long-term memory, then submits its picks.
-4. **Email.** Picks are emailed with signed feedback links. For now emails are
-   written to `data/outbox/` (`.eml` plus a browsable `.html`); a real provider
-   plugs in behind the `Mailer` protocol in `auteur/emailer.py`.
+4. **Email.** Picks are emailed with signed feedback links, through Resend
+   when `RESEND_API_KEY` is set. A copy of every email is kept in `data/outbox/`
+   (`.eml` plus a browsable `.html`); without a key, that's all that happens.
+   `auteur run --outbox` skips sending.
 5. **Feedback.** Links open a small confirmation page served by `auteur serve`.
    Nothing is recorded until you submit, so link-scanning email filters can't
    log false feedback.
@@ -47,7 +48,7 @@ python3.12 -m venv .venv
 All settings are environment variables. For convenience, auteur also reads a
 `.env` file in the directory you run it from: copy `.env.example` to `.env`
 and fill it in. Variables already set in the environment (your shell, cron,
-systemd) take precedence over the file. `.env` is git-ignored.
+systemd) take precedence over the file, unless they're empty. `.env` is git-ignored.
 
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
@@ -63,7 +64,8 @@ systemd) take precedence over the file. `.env` is git-ignored.
 | `AUTEUR_FEEDBACK_SECRET` | yes | | Long random string that signs feedback links (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) |
 | `AUTEUR_NUM_CANDIDATES` | | `30` | |
 | `AUTEUR_NUM_RECOMMENDATIONS` | | `5` | |
-| `AUTEUR_EMAIL_TO` / `AUTEUR_EMAIL_FROM` | | | |
+| `AUTEUR_EMAIL_TO` / `AUTEUR_EMAIL_FROM` | with Resend | | Recipient, and sender on your Resend-verified domain |
+| `RESEND_API_KEY` | | | Send through Resend (a send-only key is enough); without it emails only go to the outbox |
 | `AUTEUR_DB_PATH` | | `data/auteur.json` | |
 | `AUTEUR_OUTBOX_DIR` | | `data/outbox` | |
 
@@ -112,8 +114,12 @@ auteur db prefs                # the agent's learned taste profile
 `--year` filters; `list`, `search` and `show` accept `--json`. Every command
 accepts `--db PATH`.
 
-On a server, keep `serve` running behind a reverse proxy with HTTPS at
-`AUTEUR_PUBLIC_URL`, and schedule `run` (for example weekly with cron or a
-systemd timer). Every process opens the TinyDB file under a file lock for
+## Running on a server
+
+[deploy/README.md](deploy/README.md) sets otteur up on a small GCP VM: the
+feedback app behind a Cloudflare Tunnel, a weekly `run` timer and nightly
+backups, all managed from your laptop with `deploy/otteur-vm.sh`.
+
+Every process opens the TinyDB file under a file lock for
 short transactions, so they can share it safely. The lock lives next to the
 database as `auteur.json.lock`.

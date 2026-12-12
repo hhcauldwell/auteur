@@ -93,12 +93,20 @@ def create_app(store: Store, config: Config) -> Starlette:
             f"{escape(movie.get('title', 'this movie'))}.</p>"
         )
 
+    async def home(_: Request) -> HTMLResponse:
+        return _page(
+            '<p style="text-align: center;"><img src="/static/otteur-header.png" width="300" height="120" '
+            'alt="otteur" style="background: #1E3548; border-radius: 12px; padding: 16px;"></p>'
+            '<p style="text-align: center;">Movie picks by email, chosen for your taste.</p>'
+        )
+
     async def health(_: Request) -> PlainTextResponse:
         return PlainTextResponse("ok")
 
     return Starlette(routes=[
         Route("/feedback/{run_id}/{movie_id}", feedback_form, methods=["GET"]),
         Route("/feedback/{run_id}/{movie_id}", feedback_submit, methods=["POST"]),
+        Route("/", home),
         Route("/health", health),
         Mount("/static", StaticFiles(directory=STATIC_DIR), name="static"),
     ])

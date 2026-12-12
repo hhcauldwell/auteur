@@ -12,7 +12,8 @@ from auteur.store import Store
 
 @pytest.fixture
 def config(tmp_path) -> Config:
-    return Config(catalogs=("netflix",), rating_min=60, num_recommendations=1, db_path=tmp_path / "db.json")
+    return Config(catalogs=("netflix",), rating_min=60, num_recommendations=1, db_path=tmp_path / "db.json",
+                  outbox_dir=tmp_path / "outbox")
 
 
 @pytest.fixture

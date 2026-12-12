@@ -1,0 +1,19 @@
+[Unit]
+Description=otteur feedback web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=otteur
+Group=otteur
+WorkingDirectory=/opt/otteur
+ExecStart=/opt/otteur/.venv/bin/auteur serve --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

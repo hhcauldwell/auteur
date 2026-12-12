@@ -1,0 +1,11 @@
+[Unit]
+Description=Run otteur every Sunday morning (US time)
+
+[Timer]
+# 14:00 UTC = 9am Eastern / 6am Pacific (an hour later in summer).
+OnCalendar=Sun *-*-* 14:00:00 UTC
+# If the VM was off at that time, run as soon as it's back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

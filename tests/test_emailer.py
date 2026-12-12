@@ -116,3 +116,10 @@ def test_default_mailer(config):
 def test_web_app_serves_static_files(config):
     web = TestClient(create_app(Store(config.db_path), config))
     assert web.get("/static/otteur-icon-64.png").content.startswith(b"\x89PNG")
+
+
+def test_web_app_home_page(config):
+    web = TestClient(create_app(Store(config.db_path), config))
+    page = web.get("/")
+    assert page.status_code == 200 and "/static/otteur-header.png" in page.text
+    assert web.get("/health").text == "ok"
