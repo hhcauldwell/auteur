@@ -1,0 +1,16 @@
+[Unit]
+Description=otteur weekly run: sync, recommend, email
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=otteur
+Group=otteur
+WorkingDirectory=/opt/otteur
+ExecStart=/opt/otteur/.venv/bin/auteur run
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
