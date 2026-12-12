@@ -27,7 +27,8 @@ auteur = "auteur.__main__:main"
 auteur-db = "auteur.dbview:main"
 
 [tool.setuptools]
-packages = ["auteur"]
+# auteur.static holds images only (no Python), listed so setuptools ships it.
+packages = ["auteur", "auteur.static"]
 
 [tool.setuptools.package-data]
-auteur = ["static/*"]
+"auteur.static" = ["*.png", "*.ico"]
