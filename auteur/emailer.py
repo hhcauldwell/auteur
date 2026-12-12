@@ -25,7 +25,7 @@ import requests
 
 from auteur.candidates import available_options
 from auteur.config import Config
-from auteur.feedback import feedback_url
+from auteur.feedback import feedback_url, movie_url
 
 NAVY, GOLD, INK, PAPER, MUTED, LINE, RED = "#1E3548", "#E9B54B", "#2A1B12", "#FFF9EF", "#6B6B6B", "#E8E1D5", "#C0392B"
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -219,8 +219,9 @@ def _img(src: str, width: int, height: int, radius: int = 0, alt: str = "") -> s
 
 
 def _pick_card(config: Config, run_id: str, d: dict[str, Any], reason: str, first: bool) -> str:
-    poster = (f'<td class="poster" width="100" valign="top" style="padding-right:14px;">'
-              f'{_img(d["poster"], 100, 150, 6, d["title"])}</td>') if d["poster"] else ""
+    page = escape(movie_url(config, run_id, d["id"]))
+    poster = (f'<td class="poster" width="100" valign="top" style="padding-right:14px;"><a href="{page}">'
+              f'{_img(d["poster"], 100, 150, 6, d["title"])}</a></td>') if d["poster"] else ""
     leaving = (f'<div style="display:inline-block;margin:6px 0 2px;padding:2px 8px;border-radius:10px;'
                f'background:#FDECEA;color:{RED};font-size:12px;font-weight:700;">⏰ {escape(d["leaving"])}</div>'
                if d["leaving"] else "")
@@ -232,8 +233,9 @@ def _pick_card(config: Config, run_id: str, d: dict[str, Any], reason: str, firs
         f'<tr><td class="pad" style="padding:20px 28px;border-top:{border};">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
         f'{poster}<td valign="top">'
-        f'<div style="font-size:18px;font-weight:700;line-height:23px;">{escape(d["title"])}'
-        f'<span style="font-weight:400;color:{MUTED};">{escape(d["year"])}</span></div>'
+        f'<div style="font-size:18px;font-weight:700;line-height:23px;">'
+        f'<a href="{page}" style="color:{INK};text-decoration:none;">{escape(d["title"])}'
+        f'<span style="font-weight:400;color:{MUTED};">{escape(d["year"])}</span></a></div>'
         f'<div style="font-size:13px;color:{MUTED};margin-top:2px;">{escape(d["meta"])}</div>{leaving}'
         f'<div style="font-size:15px;line-height:22px;margin:8px 0 12px;">{escape(reason)}</div>'
         f'{watch}</td></tr>'
@@ -245,13 +247,15 @@ def _pick_card(config: Config, run_id: str, d: dict[str, Any], reason: str, firs
 def _follow_up_section(config: Config, run_id: str, follow_ups: list[dict[str, Any]]) -> str:
     rows = []
     for d in follow_ups:
-        thumb = (f'<td width="44" valign="middle" style="padding-right:12px;">{_img(d["poster"], 44, 66, 4)}</td>'
-                 if d["poster"] else "")
+        page = escape(movie_url(config, run_id, d["id"]))
+        thumb = (f'<td width="44" valign="middle" style="padding-right:12px;"><a href="{page}">'
+                 f'{_img(d["poster"], 44, 66, 4)}</a></td>' if d["poster"] else "")
         rows.append(
             f'<tr><td style="padding-bottom:18px;">'
             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{thumb}'
-            f'<td valign="middle"><div style="font-size:15px;font-weight:700;">{escape(d["title"])}'
-            f'<span style="font-weight:400;color:{MUTED};">{escape(d["year"])}</span></div></td></tr></table>'
+            f'<td valign="middle"><div style="font-size:15px;font-weight:700;">'
+            f'<a href="{page}" style="color:{INK};text-decoration:none;">{escape(d["title"])}'
+            f'<span style="font-weight:400;color:{MUTED};">{escape(d["year"])}</span></a></div></td></tr></table>'
             f'{_rows_html(config, run_id, d["id"], FOLLOW_UP_ROWS)}</td></tr>'
         )
     if rows:
@@ -311,6 +315,7 @@ def build_message(
         text.append(f"{i}. {d['title']}{d['year']}")
         text += [f"   {line}" for line in (d["meta"], d["leaving"]) if line]
         text.append(f"   {reason}")
+        text.append(f"   Details: {movie_url(config, run_id, d['id'])}")
         if d["link"]:
             text.append(f"   Watch on {d['service']}: {d['link']}")
         text += _rows_text(config, run_id, d["id"], PICK_ROWS) + [""]
@@ -318,7 +323,7 @@ def build_message(
     if not follow_ups:
         text.append(NO_FOLLOW_UPS)
     for d in follow_ups:
-        text.append(f"- {d['title']}{d['year']}")
+        text.append(f"- {d['title']}{d['year']}: {movie_url(config, run_id, d['id'])}")
         text += _rows_text(config, run_id, d["id"], FOLLOW_UP_ROWS)
     text += ["", FOOTER]
 

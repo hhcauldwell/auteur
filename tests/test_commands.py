@@ -123,3 +123,30 @@ def test_recommend_prints_picks_without_email_or_sync(config, store):
     [run] = store.list_runs()
     assert run["status"] == "recommended" and run["seed"] is not None
     assert not (config.outbox_dir).exists()
+
+
+def test_page_previews_a_movie_without_touching_the_database(config, store, tmp_path):
+    run_id = store.create_run(["1"])
+    store.update_run(run_id, recommendations=[{"movieId": "1", "reason": "Folk horror done right."}])
+    before = config.db_path.read_bytes()
+    lines, out = capture()
+    assert commands.cmd_page(config, "exhuma", confirm="interested", open_browser=False, out=out) == 0
+    path = config.db_path.parent / "previews" / "movie-1.html"
+    html = path.read_text()
+    assert "Exhuma" in html and "Folk horror done right." in html
+    assert "You tapped <b>👍 Sounds good</b>" in html and "Preview: the buttons" in html
+    assert 'src="file://' in html and "/auteur/static/otteur-header.png" in html  # works without a server
+    assert lines == [f"Wrote Exhuma (2020) to {path}"]
+    assert config.db_path.read_bytes() == before
+
+
+def test_page_options_and_errors(config, store, tmp_path):
+    lines, out = capture()
+    target = tmp_path / "x.html"
+    assert commands.cmd_page(config, "The Call", follow_up=True, out_path=str(target), open_browser=False, out=out) == 0
+    assert "How was it?" in target.read_text() and "no reason" in lines[0]
+    assert commands.cmd_page(config, "The Call", follow_up=True, confirm="interested", open_browser=False, out=out) == 2
+    assert "--confirm must be one of" in lines[-1]
+    assert commands.cmd_page(config, "Nope", open_browser=False, out=out) == 2
+    assert commands.cmd_page(config, "The Cal", open_browser=False, out=out) == 2  # ambiguous
+    assert "use an id" in lines[-1]

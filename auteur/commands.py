@@ -4,6 +4,7 @@ testing the agent without email.
     auteur feedback "Exhuma" loved          # record one answer
     auteur rate                             # rate movies one at a time
     auteur recommend --no-sync              # run the agent, print the picks
+    auteur page "Room"                      # preview a movie's web page in your browser
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from typing import Any
 
 from auteur.config import Config
 from auteur.motn import MotnClient
-from auteur.store import VERDICTS, Store
+from auteur.store import FOLLOW_UP_VERDICTS, PICK_VERDICTS, VERDICTS, Store
 
 # Words accepted by `auteur feedback`. loved/liked/disliked become "seen before"
 # or "watched after otteur's pick" depending on whether otteur recommended it.
@@ -174,4 +175,59 @@ def cmd_recommend(config: Config, sync: bool = True, out: Callable[[str], None] 
             out(f"  - {_describe(movies.get(movie_id, {'title': movie_id}))}  [id {movie_id}]")
         out("")
     out('Give feedback with: auteur feedback <id or title> loved|liked|disliked|interested|not-interested')
+    return 0
+
+
+def cmd_page(
+    config: Config,
+    query: str,
+    *,
+    follow_up: bool = False,
+    confirm: str | None = None,
+    saved: str | None = None,
+    out_path: str | None = None,
+    open_browser: bool = True,
+    out: Callable[[str], None] = print,
+) -> int:
+    """Write a movie's web page to an HTML file (and open it), straight from the
+    local database: no server, no API requests, nothing recorded."""
+    import webbrowser
+    from pathlib import Path
+
+    from auteur import pages
+    from auteur.web import STATIC_DIR
+
+    store = Store(config.db_path, read_only=True)
+    try:
+        movie = resolve_movie(store, query, config)
+    except MovieLookupError as exc:
+        out(str(exc))
+        return 2
+    choices = FOLLOW_UP_VERDICTS if follow_up else PICK_VERDICTS
+    for flag, verdict in (("--confirm", confirm), ("--saved", saved)):
+        if verdict and verdict not in choices:
+            out(f"{flag} must be one of: {', '.join(choices)}")
+            return 2
+    run = store.last_recommending_run(movie["id"]) or {}
+    reason = next((r.get("reason") for r in run.get("recommendations", []) if r["movieId"] == movie["id"]), None)
+    html = pages.movie_page(
+        config=config,
+        movie=movie,
+        reason=reason,
+        follow_up=follow_up,
+        action="",
+        sig="",
+        now=int(time.time()),
+        latest=store.latest_feedback().get(movie["id"]),
+        saved=saved,
+        confirm=confirm,
+        static=STATIC_DIR.resolve().as_uri(),
+        notice="Preview: the buttons don't record anything here.",
+    )
+    path = Path(out_path) if out_path else Path(config.db_path).parent / "previews" / f"movie-{movie['id']}.html"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(html, encoding="utf-8")
+    out(f"Wrote {_describe(movie)} to {path}" + ("" if reason else " (otteur hasn't recommended it, so no reason)"))
+    if open_browser:
+        webbrowser.open(path.resolve().as_uri())
     return 0

@@ -87,6 +87,8 @@ auteur rate                              # rate movies you've seen, one at a tim
 auteur feedback "Exhuma" loved --note "great folk horror"
 auteur feedback tt1234567 not-interested # ids, IMDb ids or titles; unknown titles are looked up (1 API request)
 auteur recommend --no-sync               # run the agent and print its picks instead of emailing them
+auteur page "Room"                       # preview a movie's web page in your browser (no server needed)
+auteur page "Room" --confirm interested  # ...as an email tap shows it (also --saved VERDICT, --follow-up)
 ```
 
 `loved`, `liked` and `disliked` are recorded as "seen before" or, for a movie
