@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480"><rect width="480" height="480" fill="#FFF9EF"/><g transform="translate(108 250) scale(1.12)">
+  <circle cx="-33" cy="-29" r="12" fill="#8A5634"/><circle cx="-33" cy="-29" r="6" fill="#5C351C"/><circle cx="33" cy="-29" r="12" fill="#8A5634"/><circle cx="33" cy="-29" r="6" fill="#5C351C"/>
+  <ellipse cx="0" cy="0" rx="43" ry="38" fill="#8A5634"/>
+  <circle cx="-12" cy="14" r="16" fill="#F4E3C8"/>
+  <circle cx="12" cy="14" r="16" fill="#F4E3C8"/>
+  <ellipse cx="0" cy="-14" rx="20" ry="9" fill="#F4E3C8" opacity=".35"/>
+  <circle cx="-17" cy="-6" r="5.5" fill="#2A1B12"/><circle cx="-15.3" cy="-7.8" r="1.8" fill="#fff"/>
+  <circle cx="17" cy="-6" r="5.5" fill="#2A1B12"/><circle cx="18.7" cy="-7.8" r="1.8" fill="#fff"/>
+  <ellipse cx="0" cy="5" rx="8" ry="5.5" fill="#2A1B12"/>
+  <path d="M-7 13 Q-3.5 18 0 13 Q3.5 18 7 13" fill="none" stroke="#2A1B12" stroke-width="2" stroke-linecap="round"/>
+  
+  
+</g><text x="164" y="290" text-anchor="start" font-family="Avenir Next, Helvetica, sans-serif" font-size="108" font-weight="800" letter-spacing="-2" fill="#2A1B12" >tteur</text></svg>

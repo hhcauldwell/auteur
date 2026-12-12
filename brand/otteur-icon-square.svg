@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480" role="img"><title>otteur</title><rect width="480" height="480" rx="0" fill="#1E3548"/><g transform="translate(240 250) scale(3.0)">
+  <circle cx="-41" cy="-12" r="8" fill="#8A5634"/><circle cx="-41" cy="-12" r="4" fill="#5C351C"/>
+  <circle cx="41" cy="-12" r="8" fill="#8A5634"/><circle cx="41" cy="-12" r="4" fill="#5C351C"/>
+  <path d="M-47 2 C-47 -26 -26 -36 0 -36 C26 -36 47 -26 47 2 C47 28 26 38 0 38 C-26 38 -47 28 -47 2 Z" fill="#8A5634"/>
+  <path d="M-34 14 C-34 0 -20 -2 0 2 C20 -2 34 0 34 14 C34 30 18 36 0 36 C-18 36 -34 30 -34 14 Z" fill="#F4E3C8"/>
+  <circle cx="-13" cy="15" r="14" fill="#F4E3C8"/><circle cx="13" cy="15" r="14" fill="#F4E3C8"/>
+  <circle cx="-18" cy="-12" r="5" fill="#2A1B12"/><circle cx="-16.5" cy="-13.6" r="1.7" fill="#fff"/>
+  <circle cx="18" cy="-12" r="5" fill="#2A1B12"/><circle cx="19.5" cy="-13.6" r="1.7" fill="#fff"/>
+  <path d="M-10 3 C-10 -2 10 -2 10 3 C10 8 3 11 0 11 C-3 11 -10 8 -10 3 Z" fill="#2A1B12"/>
+  <path d="M-7 17 Q-3.5 21.5 0 17 Q3.5 21.5 7 17" fill="none" stroke="#2A1B12" stroke-width="2" stroke-linecap="round"/>
+  <path d="M0 11 V17" stroke="#2A1B12" stroke-width="2"/>
+  
+  <rect x="-39" y="-22" width="33" height="22" rx="5" fill="#D5483A" opacity=".88" stroke="#fff" stroke-width="3"/><rect x="6" y="-22" width="33" height="22" rx="5" fill="#35B6E5" opacity=".88" stroke="#fff" stroke-width="3"/><path d="M-6 -13 H6" stroke="#fff" stroke-width="3"/><path d="M-39 -15 L-47 -19 M39 -15 L47 -19" stroke="#fff" stroke-width="3"/>
+</g></svg>
